@@ -14,8 +14,16 @@ bool config_read(const QString& path, QJsonObject* out, QString* error) {
     if (!file.exists()) {
         *out = {
             {"schemaVersion", k_schema_version},
-            {"settings", QJsonObject{{"defaultProfileId", "p-default"}, {"keepLogsPerGame", 10}}},
-            {"profiles", QJsonArray{QJsonObject{{"id", "p-default"}, {"name", "Default"}}}},
+            {"settings", QJsonObject{{"keepLogsPerGame", 10}}},
+            {"profiles",
+             QJsonArray{
+                 QJsonObject{{"id", "p-default"}, {"name", "Default"}},
+                 QJsonObject{
+                     {"id", "p-debug"},
+                     {"name", "Debug / Logging"},
+                     {"options",
+                      QJsonObject{{"--log-level", "debug"}, {"--frame-stats", true}, {"--gpu-dred", true}}}},
+             }},
         };
         return true;
     }

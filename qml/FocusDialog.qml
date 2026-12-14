@@ -8,7 +8,7 @@ Dialog {
     property alias text: message.text
 
     anchors.centerIn: parent
-    width: Math.min(480, parent.width - 64)
+    width: 480
     padding: 14
     modal: true
     onOpened: buttons.itemAt(0).forceActiveFocus()

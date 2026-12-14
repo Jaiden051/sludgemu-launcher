@@ -8,19 +8,19 @@ set(CMAKE_INSTALL_BINDIR .) # the zip has the exe and the Qt DLLs at its root
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Qml Quick QuickControls2 QuickDialogs2 Test)
 qt_standard_project_setup(REQUIRES 6.8)
 
-# Everything but the pages; the tests build it too.
-set(BACKEND
-    src/config_file.cpp src/config_file.h
-    src/json_list_model.cpp src/json_list_model.h
-    src/launcher.cpp src/launcher.h
-    src/runner.cpp src/runner.h
-    src/title_config.cpp src/title_config.h
-)
-
-qt_add_executable(sludgemu-launcher WIN32 src/main.cpp ${BACKEND})
+# The launcher without its main(), so that the tests can use it too.
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
-qt_add_qml_module(sludgemu-launcher
+qt_add_library(launcher_ui STATIC)
+qt_add_qml_module(launcher_ui
     URI SludgemuLauncher
+    OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/SludgemuLauncher
+    SOURCES
+        src/config_file.cpp src/config_file.h
+        src/json_list_model.cpp src/json_list_model.h
+        src/launch_plan.cpp src/launch_plan.h
+        src/launcher.cpp src/launcher.h
+        src/runner.cpp src/runner.h
+        src/title_config.cpp src/title_config.h
     QML_FILES
         qml/AddBuildButton.qml
         qml/AddGameButtons.qml
@@ -30,20 +30,24 @@ qt_add_qml_module(sludgemu-launcher
         qml/HomePage.qml
         qml/InfoGrid.qml
         qml/Main.qml
+        qml/ProfileEditor.qml
         qml/SettingsPage.qml
         qml/SettingsRow.qml
         qml/Theme.qml
 )
-target_include_directories(sludgemu-launcher PRIVATE src)
-target_link_libraries(sludgemu-launcher PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2)
+target_include_directories(launcher_ui PUBLIC src)
+target_link_libraries(launcher_ui PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2)
+
+qt_add_executable(sludgemu-launcher WIN32 src/main.cpp)
+target_link_libraries(sludgemu-launcher PRIVATE launcher_ui launcher_uiplugin)
 
 enable_testing()
-foreach(test launcher_test runner_test)
-    qt_add_executable(${test} tests/${test}.cpp ${BACKEND})
-    target_include_directories(${test} PRIVATE src)
-    target_link_libraries(${test} PRIVATE Qt6::Qml Qt6::Test)
+foreach(test launch_plan_test launcher_test runner_test ui_test)
+    qt_add_executable(${test} tests/${test}.cpp)
+    target_link_libraries(${test} PRIVATE launcher_ui launcher_uiplugin Qt6::Test)
     add_test(NAME ${test} COMMAND ${test})
 endforeach()
+set_tests_properties(ui_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 
 install(TARGETS sludgemu-launcher)
 install(FILES LICENSE DESTINATION .)

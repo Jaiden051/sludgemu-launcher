@@ -12,14 +12,14 @@ Runner::~Runner() {
 }
 
 bool Runner::start(const QString& program, const QStringList& args, const QProcessEnvironment& env,
-                   const QString& log_path) {
+                   const QString& working_dir, const QString& log_path) {
     if (process_)
         return false;
     QProcess p;
     p.setProgram(program);
     p.setArguments(args);
     p.setProcessEnvironment(env);
-    p.setWorkingDirectory(QFileInfo(program).absolutePath());
+    p.setWorkingDirectory(working_dir.isEmpty() ? QFileInfo(program).absolutePath() : working_dir);
     p.setStandardErrorFile(log_path);
     qint64 pid = 0;
     if (!p.startDetached(&pid))

@@ -11,6 +11,7 @@ ApplicationWindow {
     minimumHeight: 600
     visible: true
     title: "sludgemu launcher"
+    onClosing: contentItem.forceActiveFocus() // ends an edit still in progress, which saves it
     font.pixelSize: 13
 
     // What the stock controls draw with.

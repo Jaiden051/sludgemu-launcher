@@ -1,0 +1,153 @@
+#include <QDir>
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQuickItem>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include <windows.h>
+
+#include "launcher.h"
+
+// Clicks and types through the real pages. The test program stands in for sludgemu, see main().
+class UiTest : public QObject {
+    Q_OBJECT
+    QTemporaryDir dir_;
+    QQmlApplicationEngine engine_;
+    QQuickWindow* window_ = nullptr;
+    Launcher* launcher_ = nullptr;
+
+    // The first visible item under `parent` whose property has this value.
+    static QQuickItem* find(QQuickItem* parent, const char* property, const QString& value) {
+        for (QQuickItem* item : parent->childItems()) {
+            if (!item->isVisible())
+                continue;
+            if (item->property(property).toString() == value && item->isEnabled() && item->activeFocusOnTab())
+                return item;
+            if (QQuickItem* found = find(item, property, value))
+                return found;
+        }
+        return nullptr;
+    }
+    QQuickItem* find(const char* property, const QString& value) {
+        return find(window_->contentItem(), property, value);
+    }
+    bool click(const char* property, const QString& value) {
+        if (!QTest::qWaitFor([&] { return find(property, value) != nullptr; }))
+            return false;
+        window_->grabWindow(); // lays the page out, so that the item is where it will be
+        QQuickItem* item = find(property, value);
+        QTest::mouseClick(window_, Qt::LeftButton, {}, item->mapToScene({12, item->height() / 2}).toPoint());
+        return true;
+    }
+    void type(const QString& text) {
+        QTest::keyClick(window_, Qt::Key_A, Qt::ControlModifier);
+        for (QChar c : text)
+            QTest::keyClick(window_, c.toLatin1());
+    }
+    QVariantMap profile() {
+        return launcher_->profiles()->get(launcher_->profiles()->find(launcher_->profile_id()));
+    }
+
+  private slots:
+    void initTestCase() {
+        QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).removeRecursively();
+        QQuickStyle::setStyle("Basic");
+        engine_.loadFromModule("SludgemuLauncher", "Main");
+        QCOMPARE(engine_.rootObjects().size(), 1);
+        window_ = qobject_cast<QQuickWindow*>(engine_.rootObjects().first());
+        launcher_ = engine_.singletonInstance<Launcher*>("SludgemuLauncher", "Launcher");
+        QVERIFY(window_ && launcher_);
+        window_->resize(1280, 1000); // everything in view
+        QVERIFY(QTest::qWaitForWindowExposed(window_));
+    }
+    void cleanupTestCase() {
+        QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).removeRecursively();
+    }
+
+    void first_run() {
+        QVERIFY(find("text", "Choose sludgemu.exe"));
+        QVERIFY(find("text", "Add game folder"));
+        QVERIFY(!find("text", "▶ Play"));
+        QFile title(dir_.filePath("title.exe"));
+        QVERIFY(title.open(QIODevice::WriteOnly));
+        launcher_->addBuild(QUrl::fromLocalFile(QCoreApplication::applicationFilePath()));
+        launcher_->addGame(QUrl::fromLocalFile(title.fileName()));
+        QTRY_VERIFY(find("text", "▶ Play"));
+        QVERIFY(!find("text", "Choose sludgemu.exe"));
+    }
+
+    void edit_profile() {
+        QVERIFY(click("text", "New"));
+        QCOMPARE(profile()["name"].toString(), "New profile");
+        QVERIFY(click("text", "New profile")); // its name field
+        type("Mine");
+        QVERIFY(click("text", "Log the frame rate"));
+        QCOMPARE(profile()["name"].toString(), "Mine"); // leaving the field saved it
+        QCOMPARE(profile()["options"].toMap(), (QVariantMap{{"--frame-stats", true}}));
+        QVERIFY(click("placeholderText", "--dump-threads-after=30"));
+        type("--one");
+        QTest::keyClick(window_, Qt::Key_Return);
+        QCOMPARE(profile()["extraArgs"].toString(), "--one");
+        QVERIFY(launcher_->command_line().contains("'--frame-stats' '--one'"));
+    }
+
+    void edit_variables() {
+        QVERIFY(click("text", "Add variable"));
+        QVERIFY(click("text", "Other…"));
+        QVERIFY(click("placeholderText", "Name"));
+        type("UI_TEST_CHILD");
+        QTest::keyClick(window_, Qt::Key_Tab); // the value, not lost to the list being rebuilt
+        type("7");
+        QTest::keyClick(window_, Qt::Key_Return);
+        const QVariantMap variable = profile()["env"].toList().value(0).toMap();
+        QCOMPARE(variable["name"].toString(), "UI_TEST_CHILD");
+        QCOMPARE(variable["value"].toString(), "7");
+        QVERIFY(variable["enabled"].toBool());
+    }
+
+    void play() {
+        QVERIFY(click("text", "▶ Play"));
+        QVERIFY(launcher_->running());
+        QTRY_VERIFY(!launcher_->running());
+        QCOMPARE(launcher_->games()->get(0)["lastRun"].toMap()["exitCode"].toInt(), 7);
+    }
+
+    void switch_and_delete_profile() {
+        const QString mine = launcher_->profile_id();
+        launcher_->set_profile_id("p-debug");
+        QTRY_VERIFY(find("text", "Debug / Logging"));
+        QVERIFY(!find("text", "UI_TEST_CHILD"));
+        launcher_->set_profile_id(mine);
+        QVERIFY(click("text", "Delete"));
+        QVERIFY(click("text", "Yes"));
+        QTRY_COMPARE(launcher_->profiles()->count(), 2);
+        QVERIFY(launcher_->profile_id() != mine);
+    }
+
+    void settings() {
+        QVERIFY(click("text", "Settings"));
+        QTRY_VERIFY(find("text", "Add build"));
+        QTest::qWait(500); // the page slides in
+        QVERIFY(click("text", "Remove"));
+        QCOMPARE(launcher_->builds()->count(), 0);
+        QTest::keyClick(window_, Qt::Key_Escape);
+        QTRY_VERIFY(find("text", "Choose sludgemu.exe"));
+    }
+};
+
+int main(int argc, char** argv) {
+    if (const int code = qEnvironmentVariableIntValue("UI_TEST_CHILD")) {
+        Sleep(300); // long enough for the parent to open it
+        return code;
+    }
+    QStandardPaths::setTestModeEnabled(true); // a folder of its own for the settings
+    QGuiApplication app(argc, argv);
+    UiTest t;
+    return QTest::qExec(&t, argc, argv);
+}
+
+#include "ui_test.moc"

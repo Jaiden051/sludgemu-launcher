@@ -18,9 +18,9 @@ class RunnerTest : public QObject {
         env.insert("RUNNER_TEST_CHILD", "1");
         Runner r;
         QSignalSpy done(&r, &Runner::finished);
-        QVERIFY(r.start(QCoreApplication::applicationFilePath(), {"two words"}, env, log));
+        QVERIFY(r.start(QCoreApplication::applicationFilePath(), {"two words"}, env, {}, log));
         QVERIFY(r.running());
-        QVERIFY(!r.start("unused", {}, env, log));
+        QVERIFY(!r.start("unused", {}, env, {}, log));
         QVERIFY(done.wait());
         QCOMPARE(done[0][0].toUInt(), 7u);
         QVERIFY(!r.running());
@@ -32,7 +32,7 @@ class RunnerTest : public QObject {
     void missing_program() {
         QTemporaryDir dir;
         Runner r;
-        QVERIFY(!r.start(dir.filePath("none.exe"), {}, QProcessEnvironment::systemEnvironment(),
+        QVERIFY(!r.start(dir.filePath("none.exe"), {}, QProcessEnvironment::systemEnvironment(), {},
                          dir.filePath("run.log")));
         QVERIFY(!r.running());
     }

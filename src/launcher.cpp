@@ -48,8 +48,11 @@ static QString valid_id(const JsonListModel& list, const QString& id) {
 Launcher::Launcher(QObject* parent)
     : QObject(parent), data_dir_(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)),
       games_(QStringList{"id", "name", "path", "titleId", "lastRun"} + k_derived_keys, this),
-      builds_({"id", "name", "exe"}, this) {
+      builds_({"id", "name", "exe"}, this), profiles_({"id", "name"}, this) {
     connect(&runner_, &Runner::finished, this, &Launcher::on_finished);
+    connect(this, &Launcher::current_changed, this, &Launcher::plan_changed);
+    for (JsonListModel* list : {&games_, &builds_, &profiles_})
+        connect(list, &JsonListModel::changed, this, &Launcher::plan_changed);
     const QString path = data_dir_ + "/config.json";
     if (!config_read(path, &config_, &load_error_)) {
         load_error_ = QString("%1 can't be read: %2.\nNothing is saved until it is fixed or removed.")
@@ -63,15 +66,20 @@ Launcher::Launcher(QObject* parent)
     }
     for (const QJsonValue& value : config_["builds"].toArray())
         builds_.append(value.toObject());
+    for (const QJsonValue& value : config_["profiles"].toArray())
+        profiles_.append(value.toObject());
+    if (!profiles_.count())
+        profiles_.append({{"id", new_id()}, {"name", "Default"}});
     const QJsonObject settings = config_["settings"].toObject();
     game_id_ = valid_id(games_, settings["gameId"].toString());
     build_id_ = valid_id(builds_, settings["buildId"].toString());
+    profile_id_ = valid_id(profiles_, settings["profileId"].toString());
 }
 
 void Launcher::save() {
     if (!load_error_.isEmpty())
         return;
-    QJsonArray games, builds;
+    QJsonArray games, builds, profiles;
     for (QJsonObject game : games_.rows()) {
         for (const QString& key : k_derived_keys)
             game.remove(key);
@@ -79,11 +87,15 @@ void Launcher::save() {
     }
     for (const QJsonObject& build : builds_.rows())
         builds.append(build);
+    for (const QJsonObject& profile : profiles_.rows())
+        profiles.append(profile);
     QJsonObject settings = config_["settings"].toObject();
     settings["gameId"] = game_id_;
     settings["buildId"] = build_id_;
+    settings["profileId"] = profile_id_;
     config_["games"] = games;
     config_["builds"] = builds;
+    config_["profiles"] = profiles;
     config_["settings"] = settings;
     QString error;
     if (!config_write(data_dir_ + "/config.json", config_, &error))
@@ -102,6 +114,14 @@ void Launcher::set_build_id(const QString& id) {
     if (builds_.find(id) < 0)
         return;
     build_id_ = id;
+    emit current_changed();
+    save();
+}
+
+void Launcher::set_profile_id(const QString& id) {
+    if (profiles_.find(id) < 0)
+        return;
+    profile_id_ = id;
     emit current_changed();
     save();
 }
@@ -169,10 +189,45 @@ void Launcher::renameBuild(const QString& id, const QString& name) {
     save();
 }
 
+void Launcher::addProfile(const QString& copy_of) {
+    QJsonObject profile = profiles_.at(profiles_.find(copy_of)); // empty when there is none
+    profile["name"] = profile.isEmpty() ? "New profile" : profile["name"].toString() + " (copy)";
+    profile["id"] = new_id();
+    profiles_.append(profile);
+    set_profile_id(profile["id"].toString());
+}
+
+void Launcher::editProfile(const QString& id, const QString& key, const QJsonValue& value) {
+    const int row = profiles_.find(id);
+    if (row < 0 || (key == "name" && value.toString().trimmed().isEmpty()))
+        return;
+    QJsonObject profile = profiles_.at(row);
+    if (profile.value(key) == value)
+        return;
+    profile[key] = value;
+    profiles_.replace(row, profile);
+    save();
+}
+
+void Launcher::removeProfile(const QString& id) {
+    const int row = profiles_.find(id);
+    if (row < 0 || profiles_.count() == 1)
+        return;
+    profiles_.remove(row);
+    profile_id_ = valid_id(profiles_, profile_id_);
+    emit current_changed();
+    save();
+}
+
+LaunchPlan Launcher::plan() const {
+    return launch_plan(profiles_.at(profiles_.find(profile_id_)),
+                       builds_.at(builds_.find(build_id_))["exe"].toString(),
+                       games_.at(games_.find(game_id_))["path"].toString());
+}
+
 void Launcher::play() {
     const int row = games_.find(game_id_);
-    const int build = builds_.find(build_id_);
-    if (running() || row < 0 || build < 0)
+    if (running() || row < 0 || builds_.find(build_id_) < 0)
         return;
     QJsonObject game = games_.at(row);
     const TitleConfig title = title_config_read(game["path"].toString());
@@ -182,10 +237,14 @@ void Launcher::play() {
         emit failed(title.problem);
         return;
     }
-    const QString exe = builds_.at(build)["exe"].toString();
-    if (!runner_.start(exe, {QDir::toNativeSeparators(title.path)}, QProcessEnvironment::systemEnvironment(),
+    const LaunchPlan launch = plan();
+    if (!launch.problem.isEmpty()) {
+        emit failed(launch.problem);
+        return;
+    }
+    if (!runner_.start(launch.program, launch.args, launch.environment(), launch.working_dir,
                        new_log_path())) {
-        emit failed("Could not start " + exe);
+        emit failed("Could not start " + launch.program);
         return;
     }
     emit running_changed();

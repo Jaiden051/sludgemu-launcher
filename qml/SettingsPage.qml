@@ -19,6 +19,7 @@ FocusScope {
         anchors.fill: parent
         anchors.margins: Theme.margin
         contentWidth: availableWidth
+        focus: true
 
         ColumnLayout {
             width: scroll.availableWidth

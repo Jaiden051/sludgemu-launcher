@@ -99,6 +99,32 @@ class LauncherTest : public QObject {
         QCOMPARE(l.build_id(), QString());
     }
 
+    void profiles() {
+        QString copy;
+        {
+            Launcher l;
+            QCOMPARE(l.profiles()->count(), 2); // the starters
+            const QString first = l.profile_id();
+            l.editProfile(first, "extraArgs", "--one");
+            l.editProfile(first, "name", " ");
+            QCOMPARE(l.profiles()->get(0)["name"].toString(), "Default");
+            l.addProfile(first);
+            copy = l.profile_id();
+            QVERIFY(copy != first);
+            l.editProfile(copy, "extraArgs", "--two");
+            QCOMPARE(l.profiles()->get(0)["extraArgs"].toString(), "--one");
+            QVERIFY(l.command_line().contains("--two"));
+        }
+        Launcher l;
+        QCOMPARE(l.profile_id(), copy);
+        QCOMPARE(l.profiles()->get(2)["extraArgs"].toString(), "--two");
+        while (l.profiles()->count() > 1)
+            l.removeProfile(l.profile_id());
+        l.removeProfile(l.profile_id());
+        QCOMPARE(l.profiles()->count(), 1);
+        QVERIFY(l.profiles()->find(l.profile_id()) >= 0);
+    }
+
     void unreadable_config_is_kept() {
         const QByteArray texts[] = {"{ \"games\": [", "[]", "{ \"schemaVersion\": 99 }"};
         for (const QByteArray& text : texts) {
@@ -135,6 +161,10 @@ class LauncherTest : public QObject {
         const QDir logs(data_ + "/logs/" + id);
         for (int i = 10; i < 22; i++)
             write(logs.filePath(QString("200001%1-000000-000.log").arg(i)), "");
+        l.editProfile(l.profile_id(), "extraArgs", "stray");
+        l.play();
+        QVERIFY(!l.running()); // the profile has a problem
+        l.editProfile(l.profile_id(), "extraArgs", "");
         l.play();
         QVERIFY(l.running());
         l.removeGame(id);

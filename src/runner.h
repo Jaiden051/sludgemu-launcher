@@ -18,7 +18,7 @@ class Runner : public QObject {
     bool running() const { return process_ != nullptr; }
     // False if the program didn't start, or one is already running.
     bool start(const QString& program, const QStringList& args, const QProcessEnvironment& env,
-               const QString& log_path);
+               const QString& working_dir, const QString& log_path);
 
   signals:
     void finished(quint32 exit_code);
