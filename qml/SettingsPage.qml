@@ -1,0 +1,83 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+FocusScope {
+    id: page
+
+    signal back
+
+    component Heading: Text {
+        Layout.fillWidth: true
+        color: Theme.text
+        font.pixelSize: 15
+    }
+
+    ScrollView {
+        id: scroll
+        anchors.fill: parent
+        anchors.margins: Theme.margin
+        contentWidth: availableWidth
+
+        ColumnLayout {
+            width: scroll.availableWidth
+            spacing: 4
+
+            RowLayout {
+                spacing: 12
+                FocusButton {
+                    focus: true
+                    text: "‹ Back"
+                    onClicked: page.back()
+                }
+                Heading {
+                    text: "Settings"
+                    font.pixelSize: 20
+                    font.bold: true
+                }
+            }
+
+            RowLayout {
+                Layout.topMargin: 12
+                Heading { text: "sludgemu builds" }
+                AddBuildButton {}
+            }
+            Repeater {
+                model: Launcher.builds
+                SettingsRow {
+                    id: build
+                    required property var model
+                    Layout.fillWidth: true
+                    name: model.name ?? ""
+                    path: model.exe ?? ""
+                    note: Launcher.fileDate(path)
+                    problem: note ? "" : "File not found"
+                    renamable: true
+                    onRenamed: name => Launcher.renameBuild(build.model.id, name)
+                    onRemoved: Launcher.removeBuild(build.model.id)
+                }
+            }
+
+            RowLayout {
+                Layout.topMargin: 12
+                Heading { text: Launcher.games.count > 1 ? "Games" : "Game" }
+                AddGameButtons {}
+            }
+            Repeater {
+                model: Launcher.games
+                SettingsRow {
+                    id: game
+                    required property var model
+                    Layout.fillWidth: true
+                    name: model.name ?? ""
+                    path: model.path ?? ""
+                    note: model.version ?? ""
+                    problem: model.problem ? "Can't start" : ""
+                    removable: !Launcher.running || Launcher.gameId !== model.id
+                    onRemoved: Launcher.removeGame(game.model.id)
+                }
+            }
+        }
+    }
+}

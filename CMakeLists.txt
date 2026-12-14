@@ -5,18 +5,45 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_INSTALL_BINDIR .) # the zip has the exe and the Qt DLLs at its root
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Quick QuickControls2 Test)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Qml Quick QuickControls2 QuickDialogs2 Test)
 qt_standard_project_setup(REQUIRES 6.8)
 
-qt_add_executable(sludgemu-launcher WIN32 src/main.cpp src/runner.cpp src/runner.h)
-qt_add_qml_module(sludgemu-launcher URI SludgemuLauncher QML_FILES qml/Main.qml)
-target_link_libraries(sludgemu-launcher PRIVATE Qt6::Quick Qt6::QuickControls2)
+# Everything but the pages; the tests build it too.
+set(BACKEND
+    src/config_file.cpp src/config_file.h
+    src/json_list_model.cpp src/json_list_model.h
+    src/launcher.cpp src/launcher.h
+    src/runner.cpp src/runner.h
+    src/title_config.cpp src/title_config.h
+)
+
+qt_add_executable(sludgemu-launcher WIN32 src/main.cpp ${BACKEND})
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+qt_add_qml_module(sludgemu-launcher
+    URI SludgemuLauncher
+    QML_FILES
+        qml/AddBuildButton.qml
+        qml/AddGameButtons.qml
+        qml/FocusButton.qml
+        qml/FocusDialog.qml
+        qml/Hero.qml
+        qml/HomePage.qml
+        qml/InfoGrid.qml
+        qml/Main.qml
+        qml/SettingsPage.qml
+        qml/SettingsRow.qml
+        qml/Theme.qml
+)
+target_include_directories(sludgemu-launcher PRIVATE src)
+target_link_libraries(sludgemu-launcher PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2)
 
 enable_testing()
-qt_add_executable(runner_test tests/runner_test.cpp src/runner.cpp src/runner.h)
-target_include_directories(runner_test PRIVATE src)
-target_link_libraries(runner_test PRIVATE Qt6::Core Qt6::Test)
-add_test(NAME runner_test COMMAND runner_test)
+foreach(test launcher_test runner_test)
+    qt_add_executable(${test} tests/${test}.cpp ${BACKEND})
+    target_include_directories(${test} PRIVATE src)
+    target_link_libraries(${test} PRIVATE Qt6::Qml Qt6::Test)
+    add_test(NAME ${test} COMMAND ${test})
+endforeach()
 
 install(TARGETS sludgemu-launcher)
 install(FILES LICENSE DESTINATION .)
