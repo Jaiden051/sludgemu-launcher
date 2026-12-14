@@ -43,6 +43,16 @@ ApplicationWindow {
         anchors.fill: parent
         focus: true
         initialItem: homePage
+        pushEnter: Transition {
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.fast }
+            NumberAnimation { property: "x"; from: 40; to: 0; duration: Theme.fast; easing.type: Easing.OutCubic }
+        }
+        pushExit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Theme.fast } }
+        popEnter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.fast } }
+        popExit: Transition {
+            NumberAnimation { property: "opacity"; to: 0; duration: Theme.fast }
+            NumberAnimation { property: "x"; to: 40; duration: Theme.fast; easing.type: Easing.OutCubic }
+        }
         onCurrentItemChanged: currentItem?.forceActiveFocus()
     }
 

@@ -14,15 +14,11 @@ FocusScope {
         font.pixelSize: 15
     }
 
-    ScrollView {
+    PageScroll {
         id: scroll
-        anchors.fill: parent
-        anchors.margins: Theme.margin
-        contentWidth: availableWidth
-        focus: true
 
         ColumnLayout {
-            width: scroll.availableWidth
+            width: scroll.contentWidth
             spacing: 4
 
             RowLayout {

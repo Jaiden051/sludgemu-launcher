@@ -80,12 +80,39 @@ class UiTest : public QObject {
         QVERIFY(find("text", "Choose sludgemu.exe"));
         QVERIFY(find("text", "Add game folder"));
         QVERIFY(!find("text", "▶ Play"));
+        const auto focused = [this] { return window_->activeFocusItem()->property("text").toString(); };
+        QCOMPARE(focused(), "Choose sludgemu.exe");
         QFile title(dir_.filePath("title.exe"));
         QVERIFY(title.open(QIODevice::WriteOnly));
         launcher_->addBuild(QUrl::fromLocalFile(QCoreApplication::applicationFilePath()));
+        QTRY_COMPARE(focused(), "Add game folder");
         launcher_->addGame(QUrl::fromLocalFile(title.fileName()));
         QTRY_VERIFY(find("text", "▶ Play"));
         QVERIFY(!find("text", "Choose sludgemu.exe"));
+        QCOMPARE(focused(), "▶ Play");
+    }
+
+    // Everything can be reached with Tab, in a window too small to show it all at once.
+    void tab_through() {
+        const QSize size = window_->size();
+        window_->resize(window_->minimumSize());
+        window_->grabWindow();
+        QQuickItem* const first = window_->activeFocusItem();
+        QCOMPARE(first->property("text").toString(), "▶ Play");
+        QStringList unseen;
+        int stops = 0;
+        do {
+            QTest::keyClick(window_, Qt::Key_Tab);
+            window_->grabWindow();
+            QQuickItem* const item = window_->activeFocusItem();
+            QVERIFY(item && item != window_->contentItem());
+            const QRectF at = item->mapRectToScene({0, 0, item->width(), item->height()});
+            if (!QRectF(QPointF(), window_->size()).contains(at))
+                unseen += item->property("text").toString() + " " + QDebug::toString(at);
+        } while (window_->activeFocusItem() != first && ++stops < 100);
+        window_->resize(size);
+        QVERIFY2(unseen.isEmpty(), qPrintable(unseen.join(", ")));
+        QVERIFY(stops > 20 && stops < 100);
     }
 
     void edit_profile() {
@@ -120,6 +147,8 @@ class UiTest : public QObject {
     void play() {
         QVERIFY(click("text", "▶ Play"));
         QVERIFY(launcher_->running());
+        QTest::keyClick(window_, Qt::Key_Tab); // still somewhere to go on from
+        QVERIFY(window_->activeFocusItem() && window_->activeFocusItem()->activeFocusOnTab());
         QTRY_VERIFY(!launcher_->running());
         QCOMPARE(launcher_->games()->get(0)["lastRun"].toMap()["exitCode"].toInt(), 7);
     }
@@ -128,6 +157,12 @@ class UiTest : public QObject {
         QVERIFY(click("text", "Logs"));
         QTRY_COMPARE(launcher_->logs().size(), 1);
         QTRY_VERIFY(shows(window_->contentItem(), "stand-in for sludgemu"));
+        QTest::qWait(500); // the page slides in
+        QVERIFY(click("displayText", "Everything"));
+        QTRY_VERIFY(shows(window_->contentItem(), "Errors"));
+        QTest::keyClick(window_, Qt::Key_Escape); // closes the list only
+        QTRY_VERIFY(!shows(window_->contentItem(), "Errors"));
+        QVERIFY(find("displayText", "Everything"));
         QTest::keyClick(window_, Qt::Key_Escape);
         QTRY_VERIFY(find("text", "▶ Play"));
         QTest::qWait(500); // the page slides back
@@ -159,6 +194,7 @@ class UiTest : public QObject {
         QVERIFY(click("text", "Delete"));
         QVERIFY(click("text", "Yes"));
         QTRY_COMPARE(launcher_->profiles()->count(), 2);
+        QTRY_VERIFY(!find("text", "Yes"));
         QVERIFY(launcher_->profile_id() != mine);
     }
 

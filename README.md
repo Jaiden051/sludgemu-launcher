@@ -1,7 +1,11 @@
 # sludgemu-launcher
 
-Launcher and manager for [sludgemu](https://github.com/chvabalo-interactive/sludgemu) on Windows.
-Early development.
+Launcher and manager for [sludgemu](https://github.com/chvabalo-interactive/sludgemu) on Windows: starts a
+game with a chosen sludgemu build and profile of options, environment variables and arguments, keeps and shows
+the logs, and purges the shader cache.
+
+Unzip it anywhere and run `sludgemu-launcher.exe`. It asks for a `sludgemu.exe` and a game, neither of which it
+comes with. Its settings and logs are in `%LOCALAPPDATA%\sludgemu-launcher`.
 
 ## Building
 
@@ -14,5 +18,8 @@ cmake --build --preset release
 ctest --preset release
 cmake --build --preset package   # portable zip in build\
 ```
+
+To release, set the version in `CMakeLists.txt` and push a tag for it, such as `v0.1.0`: GitHub Actions
+builds and tests it, and drafts a release with the zip.
 
 Licensed under the GNU GPL v3.0 or later.

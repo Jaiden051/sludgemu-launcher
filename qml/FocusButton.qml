@@ -26,6 +26,7 @@ Button {
     background: Rectangle {
         radius: Theme.radius
         color: control.hovered || control.down ? control.hover : control.base
+        Behavior on color { ColorAnimation { duration: Theme.fast } }
         border.width: control.activeFocus ? 2 : 0
         border.color: Theme.focus
     }

@@ -136,6 +136,7 @@ Rectangle {
                                 font.pixelSize: 12
                                 palette.button: Theme.backgroundTop
                                 model: values
+                                Accessible.name: choice.modelData.name
                                 currentIndex: Math.max(0, values.indexOf(editor.options[choice.modelData.flag]))
                                 onActivated: index => editor.setOption(choice.modelData.flag, index > 0 ? values[index] : "")
                             }

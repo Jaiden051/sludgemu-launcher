@@ -11,6 +11,8 @@ Dialog {
     width: 480
     padding: 14
     modal: true
+    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.fast } }
+    exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Theme.fast } }
     onOpened: buttons.itemAt(buttons.count - 1).forceActiveFocus()
 
     contentItem: Text {

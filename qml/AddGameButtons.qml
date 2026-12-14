@@ -1,16 +1,22 @@
 import QtQuick
 import QtQuick.Dialogs
 
-Row {
-    spacing: 6
+FocusScope {
+    implicitWidth: row.implicitWidth
+    implicitHeight: row.implicitHeight
 
-    FocusButton {
-        text: "Add game folder"
-        onClicked: folderDialog.open()
-    }
-    FocusButton {
-        text: "Add game file"
-        onClicked: fileDialog.open()
+    Row {
+        id: row
+        spacing: 6
+        FocusButton {
+            focus: true
+            text: "Add game folder"
+            onClicked: folderDialog.open()
+        }
+        FocusButton {
+            text: "Add game file"
+            onClicked: fileDialog.open()
+        }
     }
     FolderDialog {
         id: folderDialog

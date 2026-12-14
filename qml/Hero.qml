@@ -15,6 +15,8 @@ Rectangle {
         sourceSize.width: 1920
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
+        opacity: status === Image.Ready ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 2 * Theme.fast } }
     }
     Rectangle {
         anchors.fill: parent

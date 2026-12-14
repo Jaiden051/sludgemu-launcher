@@ -1,0 +1,75 @@
+# Builds and tests every push. Pushing a tag such as v0.1.0, the version in CMakeLists.txt, also makes a
+# draft release with the zip.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  QT_ROOT: C:/Qt/6.11.3/msvc2022_64
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache@v6
+        id: qt
+        with:
+          path: C:/Qt/6.11.3
+          key: qt-6.11.3-msvc2022_64
+
+      # Straight from Qt's own repository: aqtinstall doesn't know the layout it has since 6.11.
+      - name: Install Qt
+        if: steps.qt.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $base = 'https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_6113/qt6_6113_msvc2022_64/qt.qt6.6113.win64_msvc2022_64/6.11.3-0-202610220312'
+          $platform = '-Windows-Windows_11_24H2-MSVC2022-Windows-Windows_11_24H2-X86_64'
+          $archives = [ordered]@{
+            "qtbase$platform" = '68be61b613b963daf206834fdcc57dd3b84baff3082e50679e5846ca4a7a8b86'
+            "qtsvg$platform" = 'e8c789e1a059601dd82114dd9560952891e7c8e94e1cb291166eb61d74800353'
+            "qtdeclarative$platform" = '7c1bb872495144f154d24931b0b58f817defbfd4099b0ac99372062bdfd2ac81'
+            "qttools$platform" = 'b519f552424d8c748ed37c6b3a7615d29a1e3920383ee8ccf9b2066998341c2c'
+            'd3dcompiler_47-x64' = 'be4292719fe0930c988236972bca7f5926db1342e1c85b247e1cef87b903fc9a'
+            'opengl32sw-64-mesa_11_2_2-signed_sha256' = 'f9a6f0229f63d04b3ec1cc455078171f4d0c32e4fd79bc3e6a6dca54e79f7eae'
+          }
+          foreach ($name in $archives.Keys) {
+            $file = "$env:RUNNER_TEMP/$name.7z"
+            curl.exe -sSfL --retry 3 -o $file "$base$name.7z"
+            if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $archives[$name]) { throw "Bad checksum: $name" }
+            # The last two are bare DLLs.
+            $to = if ($name -match '^qt') { $env:QT_ROOT } else { "$env:QT_ROOT/bin" }
+            7z x $file "-o$to" -y -bso0
+          }
+
+      - run: cmake --preset msvc
+      - run: cmake --build --preset release
+      - run: ctest --preset release
+      - run: cmake --build --preset package
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zip
+          path: build/*.zip
+          if-no-files-found: error
+
+      - name: Draft a release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $zip = "build/sludgemu-launcher-$($env:TAG.Substring(1))-win64.zip"
+          if (-not (Test-Path $zip)) { throw "$env:TAG isn't the version in CMakeLists.txt" }
+          gh release create $env:TAG $zip --draft --verify-tag --generate-notes

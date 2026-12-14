@@ -33,9 +33,11 @@ qt_add_qml_module(launcher_ui
         qml/InfoGrid.qml
         qml/LogsPage.qml
         qml/Main.qml
+        qml/PageScroll.qml
         qml/ProfileEditor.qml
         qml/SettingsPage.qml
         qml/SettingsRow.qml
+        qml/SetupStep.qml
         qml/Theme.qml
 )
 target_include_directories(launcher_ui PUBLIC src)
@@ -50,13 +52,27 @@ foreach(test launch_plan_test launcher_test log_model_test runner_test title_dat
     target_link_libraries(${test} PRIVATE launcher_ui launcher_uiplugin Qt6::Test)
     add_test(NAME ${test} COMMAND ${test})
 endforeach()
-set_tests_properties(ui_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+# The offscreen platform has no fonts of its own, and would lay text out too wide.
+set_tests_properties(ui_test PROPERTIES ENVIRONMENT
+    "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QPA_FONTDIR=$ENV{SystemRoot}/Fonts")
 
 install(TARGETS sludgemu-launcher)
 install(FILES LICENSE DESTINATION .)
 qt_generate_deploy_qml_app_script(TARGET sludgemu-launcher OUTPUT_SCRIPT deploy_script NO_TRANSLATIONS
-    DEPLOY_TOOL_OPTIONS --no-compiler-runtime)
+    DEPLOY_TOOL_OPTIONS --no-compiler-runtime
+        # Qt Quick draws with D3D11, whose compiler is a part of Windows.
+        --no-opengl-sw --no-system-d3d-compiler --no-system-dxc-compiler
+        --skip-plugin-types generic,networkinformation,qmltooling,tls)
 install(SCRIPT ${deploy_script})
+# Qt deploys every style of its controls, while main() only ever sets Basic.
+install(CODE [[
+    set(root "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}")
+    foreach(style FluentWinUI3 Fusion Imagine Material Universal Windows)
+        file(GLOB dlls "${root}/Qt6QuickControls2${style}*.dll")
+        file(REMOVE_RECURSE "${root}/qml/QtQuick/Controls/${style}" ${dlls})
+    endforeach()
+    file(REMOVE_RECURSE "${root}/qml/QtQuick/NativeStyle") # what the Windows style draws with
+]])
 # The runtime DLLs themselves: windeployqt would add the redistributable's installer.
 set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
 include(InstallRequiredSystemLibraries)

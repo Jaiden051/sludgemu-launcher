@@ -16,4 +16,5 @@ QtObject {
     readonly property color focus: "#FFFFFF"
     readonly property int margin: 16
     readonly property int radius: 4
+    readonly property int fast: 120 // ms, for what animates
 }
