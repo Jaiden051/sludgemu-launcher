@@ -29,6 +29,7 @@ class Launcher : public QObject {
     Q_PROPERTY(QString dataRoot READ data_root WRITE set_data_root NOTIFY plan_changed)
     Q_PROPERTY(QString titleDir READ title_dir NOTIFY plan_changed) // empty if there can't be one
     Q_PROPERTY(QVariantList logs READ logs NOTIFY logs_changed)     // {name, path}, the newest first
+    Q_PROPERTY(bool amoled READ amoled WRITE set_amoled NOTIFY amoled_changed) // the black theme
     Q_PROPERTY(bool running READ running NOTIFY running_changed)
     Q_PROPERTY(QString loadError READ load_error CONSTANT)
   public:
@@ -43,6 +44,7 @@ class Launcher : public QObject {
     QString command_line() const { return plan().command_line(); }
     QString plan_problem() const { return plan().problem; }
     QString data_root() const { return config_["settings"].toObject()["dataRoot"].toString(); }
+    bool amoled() const { return config_["settings"].toObject()["amoled"].toBool(); }
     QString title_dir() const;
     QVariantList logs() const;
     bool running() const { return runner_.running(); }
@@ -52,6 +54,7 @@ class Launcher : public QObject {
     void set_build_id(const QString& id);
     void set_profile_id(const QString& id);
     void set_data_root(const QString& path); // empty for the default
+    void set_amoled(bool on);
 
     // Both make what they add current, as they do with one that is already there.
     Q_INVOKABLE void addGame(const QUrl& url);
@@ -67,6 +70,8 @@ class Launcher : public QObject {
     Q_INVOKABLE void play();
     // For the current game, next to which sludgemu must not be running.
     Q_INVOKABLE void purgeShaderCache();
+    // In place of the one there may be, which could lead to where the launcher was before.
+    Q_INVOKABLE bool createDesktopShortcut();
     // Shows a file or folder in its own program.
     Q_INVOKABLE void open(const QString& path);
     // When a file was last written, empty if there is none.
@@ -76,6 +81,7 @@ class Launcher : public QObject {
     void failed(const QString& message);
     void current_changed();
     void plan_changed();
+    void amoled_changed();
     void running_changed();
     void logs_changed();
     void purged();

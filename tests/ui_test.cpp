@@ -202,6 +202,11 @@ class UiTest : public QObject {
         QVERIFY(click("text", "Settings"));
         QTRY_VERIFY(find("text", "Add build"));
         QTest::qWait(500); // the page slides in
+        const QColor normal = window_->grabWindow().pixelColor(2, 2);
+        QVERIFY(click("text", "AMOLED black theme"));
+        QVERIFY(normal != Qt::black);
+        QCOMPARE(window_->grabWindow().pixelColor(2, 2), QColor(Qt::black));
+        QVERIFY(Launcher().amoled()); // saved
         QVERIFY(click("text", "Remove"));
         QCOMPARE(launcher_->builds()->count(), 0);
         QTest::keyClick(window_, Qt::Key_Escape);

@@ -2,10 +2,10 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-    readonly property color backgroundTop: "#1B2838"
-    readonly property color backgroundBottom: "#0E141B"
-    readonly property color panel: "#23303D"
-    readonly property color panelHover: "#2E3F50"
+    readonly property color backgroundTop: Launcher.amoled ? "#000000" : "#1B2838"
+    readonly property color backgroundBottom: Launcher.amoled ? "#000000" : "#0E141B"
+    readonly property color panel: Launcher.amoled ? "#141414" : "#23303D"
+    readonly property color panelHover: Launcher.amoled ? "#2C2C2C" : "#2E3F50"
     readonly property color text: "#E6EDF3"
     readonly property color textDim: "#9FB0C0"
     readonly property color accent: "#1A9FFF"

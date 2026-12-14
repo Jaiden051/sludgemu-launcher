@@ -1,5 +1,6 @@
 #include "launcher.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QFileInfo>
@@ -167,6 +168,14 @@ void Launcher::set_data_root(const QString& path) {
     save();
 }
 
+void Launcher::set_amoled(bool on) {
+    QJsonObject settings = config_["settings"].toObject();
+    settings["amoled"] = on;
+    config_["settings"] = settings;
+    emit amoled_changed();
+    save();
+}
+
 QString Launcher::title_dir() const {
     if (game_id_.isEmpty())
         return {};
@@ -185,6 +194,16 @@ void Launcher::purgeShaderCache() {
         emit purged();
     else
         emit failed(error);
+}
+
+bool Launcher::createDesktopShortcut() {
+    const QString path =
+        QStandardPaths::writableLocation(QStandardPaths::DesktopLocation) + "/sludgemu launcher.lnk";
+    QFile::remove(path);
+    const bool created = QFile::link(QCoreApplication::applicationFilePath(), path);
+    if (!created)
+        emit failed("Could not create " + QDir::toNativeSeparators(path));
+    return created;
 }
 
 void Launcher::open(const QString& path) {

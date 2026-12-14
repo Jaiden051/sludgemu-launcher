@@ -22,7 +22,7 @@ Rectangle {
         anchors.fill: parent
         gradient: Gradient {
             GradientStop { position: 0.2; color: "transparent" }
-            GradientStop { position: 1; color: "#E60E141B" }
+            GradientStop { position: 1; color: Qt.alpha(Theme.backgroundBottom, 0.9) }
         }
     }
 }

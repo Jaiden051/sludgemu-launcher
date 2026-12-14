@@ -37,6 +37,21 @@ FocusScope {
 
             RowLayout {
                 Layout.topMargin: 12
+                Check {
+                    text: "AMOLED black theme"
+                    font.pixelSize: 13
+                    checked: Launcher.amoled
+                    onToggled: Launcher.amoled = checked
+                }
+                Item { Layout.fillWidth: true }
+                FocusButton {
+                    text: "Create desktop shortcut"
+                    onClicked: if (Launcher.createDesktopShortcut()) text = "✓ Shortcut created"
+                }
+            }
+
+            RowLayout {
+                Layout.topMargin: 12
                 Heading { text: "sludgemu builds" }
                 AddBuildButton {}
             }

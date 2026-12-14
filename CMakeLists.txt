@@ -26,6 +26,7 @@ qt_add_qml_module(launcher_ui
     QML_FILES
         qml/AddBuildButton.qml
         qml/AddGameButtons.qml
+        qml/Check.qml
         qml/FocusButton.qml
         qml/FocusDialog.qml
         qml/Hero.qml
@@ -43,7 +44,7 @@ qt_add_qml_module(launcher_ui
 target_include_directories(launcher_ui PUBLIC src)
 target_link_libraries(launcher_ui PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2)
 
-qt_add_executable(sludgemu-launcher WIN32 src/main.cpp)
+qt_add_executable(sludgemu-launcher WIN32 src/main.cpp icon/sludgemu-launcher.rc)
 target_link_libraries(sludgemu-launcher PRIVATE launcher_ui launcher_uiplugin)
 
 enable_testing()

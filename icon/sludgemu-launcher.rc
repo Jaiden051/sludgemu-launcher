@@ -1,0 +1,2 @@
+// The name under which Qt looks for its windows' icon.
+IDI_ICON1 ICON "sludgemu-launcher.ico"
