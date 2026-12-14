@@ -35,6 +35,14 @@ class UiTest : public QObject {
     QQuickItem* find(const char* property, const QString& value) {
         return find(window_->contentItem(), property, value);
     }
+    // Whether a text with this in it is on the page, be it something to click or not.
+    static bool shows(QQuickItem* parent, const QString& text) {
+        for (QQuickItem* item : parent->childItems()) {
+            if (item->isVisible() && (item->property("text").toString().contains(text) || shows(item, text)))
+                return true;
+        }
+        return false;
+    }
     bool click(const char* property, const QString& value) {
         if (!QTest::qWaitFor([&] { return find(property, value) != nullptr; }))
             return false;
@@ -116,6 +124,32 @@ class UiTest : public QObject {
         QCOMPARE(launcher_->games()->get(0)["lastRun"].toMap()["exitCode"].toInt(), 7);
     }
 
+    void logs() {
+        QVERIFY(click("text", "Logs"));
+        QTRY_COMPARE(launcher_->logs().size(), 1);
+        QTRY_VERIFY(shows(window_->contentItem(), "stand-in for sludgemu"));
+        QTest::keyClick(window_, Qt::Key_Escape);
+        QTRY_VERIFY(find("text", "▶ Play"));
+        QTest::qWait(500); // the page slides back
+    }
+
+    void purge_shader_cache() {
+        launcher_->set_data_root(dir_.path());
+        QDir data(launcher_->title_dir());
+        QCOMPARE(data.dirName(), "unknown"); // a bare executable has no title id
+        QVERIFY(data.mkpath("shader_cache/code") && data.mkpath("saves"));
+        QVERIFY(click("text", "Purge shader cache"));
+        QVERIFY(click("text", "Cancel"));
+        QVERIFY(data.exists("shader_cache"));
+        QTRY_VERIFY(!find("text", "Cancel"));
+        QVERIFY(click("text", "Purge shader cache"));
+        QVERIFY(click("text", "Yes"));
+        QTRY_VERIFY(!data.exists("shader_cache"));
+        QVERIFY(data.exists("saves"));
+        QVERIFY(click("text", "OK"));
+        QTRY_VERIFY(!find("text", "OK"));
+    }
+
     void switch_and_delete_profile() {
         const QString mine = launcher_->profile_id();
         launcher_->set_profile_id("p-debug");
@@ -141,6 +175,8 @@ class UiTest : public QObject {
 
 int main(int argc, char** argv) {
     if (const int code = qEnvironmentVariableIntValue("UI_TEST_CHILD")) {
+        fputs("[  0.1] [1] I main     stand-in for sludgemu\n", stderr);
+        fflush(stderr);
         Sleep(300); // long enough for the parent to open it
         return code;
     }

@@ -1,14 +1,20 @@
 #include "launcher.h"
 
 #include <QDateTime>
-#include <QDir>
+#include <QDesktopServices>
 #include <QFileInfo>
 #include <QLocale>
 #include <QStandardPaths>
+#include <QTimeZone>
 #include <QUuid>
+
+#include <windows.h>
+
+#include <tlhelp32.h>
 
 #include "config_file.h"
 #include "title_config.h"
+#include "title_data.h"
 
 // Read from the title's folder at every start, so not saved.
 static const QStringList k_derived_keys = {"version", "publisher", "storeId", "executable",
@@ -45,12 +51,31 @@ static QString valid_id(const JsonListModel& list, const QString& id) {
     return list.find(id) >= 0 ? id : list.at(0)["id"].toString();
 }
 
+// Whether a process runs one of these programs, whoever started it.
+static bool any_running(const JsonListModel& builds) {
+    const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32W entry = {};
+    entry.dwSize = sizeof(entry);
+    bool found = false;
+    for (BOOL more = Process32FirstW(snapshot, &entry); more && !found;
+         more = Process32NextW(snapshot, &entry)) {
+        if (entry.th32ProcessID == GetCurrentProcessId())
+            continue;
+        const QString name = QString::fromWCharArray(entry.szExeFile);
+        for (const QJsonObject& build : builds.rows())
+            found |= name.compare(QFileInfo(build["exe"].toString()).fileName(), Qt::CaseInsensitive) == 0;
+    }
+    CloseHandle(snapshot);
+    return found;
+}
+
 Launcher::Launcher(QObject* parent)
     : QObject(parent), data_dir_(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)),
       games_(QStringList{"id", "name", "path", "titleId", "lastRun"} + k_derived_keys, this),
       builds_({"id", "name", "exe"}, this), profiles_({"id", "name"}, this) {
     connect(&runner_, &Runner::finished, this, &Launcher::on_finished);
     connect(this, &Launcher::current_changed, this, &Launcher::plan_changed);
+    connect(this, &Launcher::current_changed, this, &Launcher::logs_changed);
     for (JsonListModel* list : {&games_, &builds_, &profiles_})
         connect(list, &JsonListModel::changed, this, &Launcher::plan_changed);
     const QString path = data_dir_ + "/config.json";
@@ -74,6 +99,7 @@ Launcher::Launcher(QObject* parent)
     game_id_ = valid_id(games_, settings["gameId"].toString());
     build_id_ = valid_id(builds_, settings["buildId"].toString());
     profile_id_ = valid_id(profiles_, settings["profileId"].toString());
+    shader_cache_sweep(title_dir());
 }
 
 void Launcher::save() {
@@ -124,6 +150,48 @@ void Launcher::set_profile_id(const QString& id) {
     profile_id_ = id;
     emit current_changed();
     save();
+}
+
+void Launcher::set_data_root(const QString& path) {
+    const QString root = QDir::toNativeSeparators(path.trimmed());
+    if (root == data_root())
+        return;
+    if (!root.isEmpty() && (QDir::isRelativePath(root) || !QDir(root).exists())) {
+        emit failed("Folder not found: " + root);
+        return;
+    }
+    QJsonObject settings = config_["settings"].toObject();
+    settings["dataRoot"] = root;
+    config_["settings"] = settings;
+    emit plan_changed();
+    save();
+}
+
+QString Launcher::title_dir() const {
+    if (game_id_.isEmpty())
+        return {};
+    QString root = data_root();
+    if (root.isEmpty())
+        root = plan().environment().value("LOCALAPPDATA") + "/sludgemu";
+    return QDir::toNativeSeparators(
+        title_data_dir(root, games_.at(games_.find(game_id_))["titleId"].toString()));
+}
+
+void Launcher::purgeShaderCache() {
+    QString error;
+    if (any_running(builds_))
+        emit failed("sludgemu is running. Close it before purging its shader cache.");
+    else if (shader_cache_purge(title_dir(), &error))
+        emit purged();
+    else
+        emit failed(error);
+}
+
+void Launcher::open(const QString& path) {
+    if (!QFileInfo::exists(path))
+        emit failed("Nothing there yet: " + QDir::toNativeSeparators(path));
+    else if (!QDesktopServices::openUrl(QUrl::fromLocalFile(path)))
+        emit failed("Could not open " + QDir::toNativeSeparators(path));
 }
 
 void Launcher::addGame(const QUrl& url) {
@@ -248,17 +316,39 @@ void Launcher::play() {
         return;
     }
     emit running_changed();
+    emit logs_changed();
+}
+
+// Named by when they were started, in UTC.
+static const QString k_log_name = "yyyyMMdd-HHmmss-zzz";
+
+QDir Launcher::log_dir() const {
+    return QDir(data_dir_ + "/logs/" + game_id_, "*.log", QDir::Name, QDir::Files);
+}
+
+QVariantList Launcher::logs() const {
+    QVariantList logs;
+    if (game_id_.isEmpty())
+        return logs;
+    const QDir dir = log_dir();
+    for (const QString& file : dir.entryList()) {
+        QDateTime at = QDateTime::fromString(QFileInfo(file).completeBaseName(), k_log_name);
+        at.setTimeZone(QTimeZone::UTC);
+        logs.prepend(QVariantMap{{"name", QLocale().toString(at.toLocalTime(), "yyyy-MM-dd HH:mm:ss")},
+                                 {"path", dir.filePath(file)}});
+    }
+    return logs;
 }
 
 // Makes room for one more log within the number kept per game.
 QString Launcher::new_log_path() const {
-    QDir dir(data_dir_ + "/logs/" + game_id_);
+    const QDir dir = log_dir();
     dir.mkpath(".");
     const int keep = qMax(1, config_["settings"].toObject()["keepLogsPerGame"].toInt(10));
-    const QStringList logs = dir.entryList({"*.log"}, QDir::Files, QDir::Name); // named by time: oldest first
+    const QStringList logs = dir.entryList(); // the oldest first
     for (int i = 0; i <= logs.size() - keep; i++)
-        dir.remove(logs[i]);
-    return dir.filePath(QDateTime::currentDateTimeUtc().toString("yyyyMMdd-HHmmss-zzz") + ".log");
+        QFile::remove(dir.filePath(logs[i]));
+    return dir.filePath(QDateTime::currentDateTimeUtc().toString(k_log_name) + ".log");
 }
 
 void Launcher::on_finished(quint32 exit_code) {

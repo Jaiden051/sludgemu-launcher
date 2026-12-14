@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 
-// A modal message whose first button has the focus, so Enter answers it.
+// A modal message. Its last button has the focus: where there is a Cancel, that is it.
 Dialog {
     id: control
 
@@ -11,7 +11,7 @@ Dialog {
     width: 480
     padding: 14
     modal: true
-    onOpened: buttons.itemAt(0).forceActiveFocus()
+    onOpened: buttons.itemAt(buttons.count - 1).forceActiveFocus()
 
     contentItem: Text {
         id: message

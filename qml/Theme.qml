@@ -12,6 +12,7 @@ QtObject {
     readonly property color play: "#4C8C1F"
     readonly property color playHover: "#5AA626"
     readonly property color danger: "#FF7B72"
+    readonly property color warning: "#E3B341"
     readonly property color focus: "#FFFFFF"
     readonly property int margin: 16
     readonly property int radius: 4

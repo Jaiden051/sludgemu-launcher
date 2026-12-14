@@ -19,8 +19,10 @@ qt_add_qml_module(launcher_ui
         src/json_list_model.cpp src/json_list_model.h
         src/launch_plan.cpp src/launch_plan.h
         src/launcher.cpp src/launcher.h
+        src/log_model.cpp src/log_model.h
         src/runner.cpp src/runner.h
         src/title_config.cpp src/title_config.h
+        src/title_data.cpp src/title_data.h
     QML_FILES
         qml/AddBuildButton.qml
         qml/AddGameButtons.qml
@@ -29,6 +31,7 @@ qt_add_qml_module(launcher_ui
         qml/Hero.qml
         qml/HomePage.qml
         qml/InfoGrid.qml
+        qml/LogsPage.qml
         qml/Main.qml
         qml/ProfileEditor.qml
         qml/SettingsPage.qml
@@ -42,7 +45,7 @@ qt_add_executable(sludgemu-launcher WIN32 src/main.cpp)
 target_link_libraries(sludgemu-launcher PRIVATE launcher_ui launcher_uiplugin)
 
 enable_testing()
-foreach(test launch_plan_test launcher_test runner_test ui_test)
+foreach(test launch_plan_test launcher_test log_model_test runner_test title_data_test ui_test)
     qt_add_executable(${test} tests/${test}.cpp)
     target_link_libraries(${test} PRIVATE launcher_ui launcher_uiplugin Qt6::Test)
     add_test(NAME ${test} COMMAND ${test})

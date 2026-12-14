@@ -11,7 +11,6 @@ Button {
     leftPadding: 12
     rightPadding: 12
     font.pixelSize: 13
-    opacity: enabled ? 1 : 0.45
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
 
@@ -20,6 +19,7 @@ Button {
         textFormat: Text.PlainText
         font: control.font
         color: Theme.text
+        opacity: control.enabled ? 1 : 0.45 // not the background's: it may lie on a picture
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
     }

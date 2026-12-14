@@ -5,6 +5,7 @@ import QtQuick.Layouts
 FocusScope {
     id: page
 
+    signal openLogs
     signal openSettings
 
     // Empty objects when there is none. The counts make these follow every change to the lists.
@@ -51,10 +52,34 @@ FocusScope {
                 radius: Theme.radius
                 game: page.game
 
-                FocusButton {
+                Row {
                     anchors { right: parent.right; top: parent.top; margins: 12 }
-                    text: "Settings"
-                    onClicked: page.openSettings()
+                    spacing: 6
+                    FocusButton {
+                        visible: page.hasGame
+                        text: "Logs"
+                        onClicked: page.openLogs()
+                    }
+                    FocusButton {
+                        visible: page.hasGame
+                        text: "Open save data"
+                        onClicked: Launcher.open(Launcher.titleDir + "\\saves")
+                    }
+                    FocusButton {
+                        visible: page.hasGame
+                        text: "Open game folder"
+                        onClicked: Launcher.open(page.game.folder)
+                    }
+                    FocusButton {
+                        visible: page.hasGame
+                        text: "Purge shader cache"
+                        enabled: !Launcher.running
+                        onClicked: purgeDialog.open()
+                    }
+                    FocusButton {
+                        text: "Settings"
+                        onClicked: page.openSettings()
+                    }
                 }
                 Text {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 12 }
@@ -164,6 +189,7 @@ FocusScope {
                         ["Build", page.build.name],
                         ["Build date", page.hasBuild ? Launcher.fileDate(page.build.exe) || "File not found" : ""],
                         ["sludgemu", page.build.exe],
+                        ["Data folder", Launcher.titleDir],
                     ]
                 }
             }
@@ -172,6 +198,28 @@ FocusScope {
                 Layout.fillWidth: true
                 visible: page.hasGame && page.hasBuild
             }
+        }
+    }
+
+    FocusDialog {
+        id: purgeDialog
+        title: "Purge the shader cache?"
+        text: "This deletes " + Launcher.titleDir + "\\shader_cache\n\n"
+            + (page.game.titleId ? "" : "This game has no title ID, so it shares that cache with every other game without one.\n\n")
+            + "The recorded pipelines go too: expect stutter and skipped drawing in the next run while shaders are translated again. Saves are kept."
+        standardButtons: Dialog.Yes | Dialog.Cancel
+        onAccepted: Launcher.purgeShaderCache()
+    }
+    FocusDialog {
+        id: purgedDialog
+        title: "Shader cache purged"
+        text: "The next run starts with an empty cache. The old files are being deleted in the background."
+        standardButtons: Dialog.Ok
+    }
+    Connections {
+        target: Launcher
+        function onPurged() {
+            purgedDialog.open();
         }
     }
 }

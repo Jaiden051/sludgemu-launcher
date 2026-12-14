@@ -60,6 +60,30 @@ FocusScope {
                 }
             }
 
+            Heading {
+                Layout.topMargin: 12
+                text: "sludgemu data folder"
+            }
+            TextField {
+                id: dataRoot
+                Layout.fillWidth: true
+                implicitHeight: 30
+                text: Launcher.dataRoot
+                placeholderText: "Default: %LOCALAPPDATA%\\sludgemu"
+                Accessible.name: "sludgemu data folder"
+                onEditingFinished: {
+                    Launcher.dataRoot = text;
+                    text = Qt.binding(() => Launcher.dataRoot); // shows what was accepted
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                text: "Where to look for saves and the shader cache. It doesn't move them: sludgemu always uses its own folder."
+                color: Theme.textDim
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+            }
+
             RowLayout {
                 Layout.topMargin: 12
                 Heading { text: Launcher.games.count > 1 ? "Games" : "Game" }

@@ -54,7 +54,14 @@ ApplicationWindow {
 
     Component {
         id: homePage
-        HomePage { onOpenSettings: stack.push(settingsPage) }
+        HomePage {
+            onOpenLogs: stack.push(logsPage)
+            onOpenSettings: stack.push(settingsPage)
+        }
+    }
+    Component {
+        id: logsPage
+        LogsPage { onBack: stack.pop() }
     }
     Component {
         id: settingsPage
