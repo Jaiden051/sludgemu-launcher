@@ -1,0 +1,25 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "msvc",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": { "CMAKE_PREFIX_PATH": "$env{QT_ROOT}" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "release", "configurePreset": "msvc", "configuration": "Release" },
+    { "name": "package", "configurePreset": "msvc", "configuration": "Release", "targets": ["PACKAGE"] }
+  ],
+  "testPresets": [
+    {
+      "name": "release",
+      "configurePreset": "msvc",
+      "configuration": "Release",
+      "environment": { "PATH": "$env{QT_ROOT}/bin;$penv{PATH}" },
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}
